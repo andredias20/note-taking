@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-notecraft}
+      POSTGRES_USER: ${POSTGRES_USER:-notecraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-notecraft_secret}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-notecraft} -d ${POSTGRES_DB:-notecraft}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - notecraft
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      APP_NAME: ${APP_NAME:-Notecraft}
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:-base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8000
+      DATABASE_URL: postgres://${POSTGRES_USER:-notecraft}:${POSTGRES_PASSWORD:-notecraft_secret}@db:5432/${POSTGRES_DB:-notecraft}?sslmode=disable
+      SESSION_DRIVER: database
+      SESSION_TABLE: sessions
+      SESSION_LIFETIME: 120
+      CACHE_STORE: database
+      DB_CACHE_TABLE: cache
+      DB_CACHE_LOCK_TABLE: cache_locks
+      QUEUE_CONNECTION: database
+      BCRYPT_ROUNDS: 12
+      INERTIA_SSR: "false"
+      RUN_MIGRATIONS: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/up >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    networks:
+      - notecraft
+
+volumes:
+  pgdata:
+
+networks:
+  notecraft:
+    driver: bridge

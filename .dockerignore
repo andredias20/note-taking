@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.air.toml
+node_modules
+public/build
+storage/logs/*
+specs
+tests
+*.md
+Dockerfile
+compose.yaml
+Makefile
